@@ -1,0 +1,9 @@
+# Static obstacle definition for local racing line simulation.
+static_obstacle:
+  enabled: true
+  s: 200.0
+  n: 0.0
+  length_s: 8.0
+  width_n: 2.0
+  safety_margin: 0.2
+  pass_side: null # Options: 'left', 'right', or null for space logic

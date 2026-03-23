@@ -24,20 +24,24 @@ class Visualizer():
         self.fig = plt.figure()
         gs = gridspec.GridSpec(2, 2, height_ratios=[1, 2], width_ratios=[1, 1], figure=self.fig)
 
-        axis_track = plt.subplot(gs[:, 0], projection='3d' if threeD else None)
-        axis_track.grid()
+        self.axis_track = plt.subplot(
+            gs[:, 0], projection='3d' if threeD else None
+        )
+        self.axis_track.grid()
         # plot track bounds
         left, right = track_handler.get_track_bounds()
         if self.threeD:
-            axis_track.plot(left[0], left[1], left[2], color='k')
-            axis_track.plot(right[0], right[1], right[2], color='k')
-            axis_track.set_box_aspect((np.ptp(left[0]), np.ptp(left[1]), np.ptp(left[2])))
-            self.rl_line, = axis_track.plot3D([0], [0], [0], color='r')
+            self.axis_track.plot(left[0], left[1], left[2], color='k')
+            self.axis_track.plot(right[0], right[1], right[2], color='k')
+            self.axis_track.set_box_aspect(
+                (np.ptp(left[0]), np.ptp(left[1]), np.ptp(left[2]))
+            )
+            self.rl_line, = self.axis_track.plot3D([0], [0], [0], color='r')
         else:
-            axis_track.plot(left[0], left[1], color='k')
-            axis_track.plot(right[0], right[1], color='k')
-            axis_track.set_aspect('equal')
-            self.rl_line, = axis_track.plot([0], [0], color='r')
+            self.axis_track.plot(left[0], left[1], color='k')
+            self.axis_track.plot(right[0], right[1], color='k')
+            self.axis_track.set_aspect('equal')
+            self.rl_line, = self.axis_track.plot([0], [0], color='r')
 
 
         self.axis_traj = plt.subplot(gs[0, 1])
@@ -63,6 +67,42 @@ class Visualizer():
         axis_gg.legend(loc='lower right')
         self.V_text = axis_gg.text(-35.0, 15.0, "")
         self.gt_text = axis_gg.text(-35.0, 10.0, "")
+
+    def plot_obstacles(self, obstacles, track_handler, n_samples: int = 20):
+        """Draw obstacle footprints on the track axes (cartesian coords)."""
+        for obs in obstacles:
+            s_c = float(obs['s'])
+            n_c = float(obs['n'])
+            hl = float(obs['half_length_s'])
+            hw = float(obs['half_width_n'])
+            s_edge = np.linspace(s_c - hl, s_c + hl, n_samples)
+            upper = track_handler.sn2cartesian(s_edge, n_c + hw)
+            lower = track_handler.sn2cartesian(s_edge, n_c - hw)
+            xs = np.concatenate([upper[:, 0], lower[::-1, 0]])
+            ys = np.concatenate([upper[:, 1], lower[::-1, 1]])
+            if self.threeD:
+                zs = np.concatenate(
+                    [upper[:, 2], lower[::-1, 2]]
+                )
+                self.axis_track.plot_surface(
+                    xs.reshape(2, n_samples),
+                    ys.reshape(2, n_samples),
+                    zs.reshape(2, n_samples),
+                    color='orange',
+                    alpha=0.5,
+                )
+            else:
+                self.axis_track.fill(
+                    xs, ys,
+                    color='orange',
+                    alpha=0.5,
+                    edgecolor='darkorange',
+                    linewidth=1.5,
+                    label='obstacle',
+                    zorder=3,
+                )
+        if obstacles and not self.threeD:
+            self.axis_track.legend()
 
     def update(
             self,
