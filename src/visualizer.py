@@ -19,6 +19,7 @@ class Visualizer():
         self.gg_handler = gg_handler
         self.vehicle_params = vehicle_params
         self.threeD = threeD
+        self._obstacle_artists = []
 
         plt.ion()
         self.fig = plt.figure()
@@ -70,11 +71,20 @@ class Visualizer():
 
     def plot_obstacles(self, obstacles, track_handler, n_samples: int = 20):
         """Draw obstacle footprints on the track axes (cartesian coords)."""
+        for artist in self._obstacle_artists:
+            artist.remove()
+        self._obstacle_artists = []
+
+        static_labeled = False
+        dynamic_labeled = False
         for obs in obstacles:
             s_c = float(obs['s'])
             n_c = float(obs['n'])
             hl = float(obs['half_length_s'])
             hw = float(obs['half_width_n'])
+            is_dynamic = bool(obs.get('is_dynamic', False))
+            face_color = 'tab:blue' if is_dynamic else 'orange'
+            edge_color = 'navy' if is_dynamic else 'darkorange'
             s_edge = np.linspace(s_c - hl, s_c + hl, n_samples)
             upper = track_handler.sn2cartesian(s_edge, n_c + hw)
             lower = track_handler.sn2cartesian(s_edge, n_c - hw)
@@ -84,23 +94,33 @@ class Visualizer():
                 zs = np.concatenate(
                     [upper[:, 2], lower[::-1, 2]]
                 )
-                self.axis_track.plot_surface(
+                surface = self.axis_track.plot_surface(
                     xs.reshape(2, n_samples),
                     ys.reshape(2, n_samples),
                     zs.reshape(2, n_samples),
-                    color='orange',
+                    color=face_color,
                     alpha=0.5,
                 )
+                self._obstacle_artists.append(surface)
             else:
-                self.axis_track.fill(
+                label = '_nolegend_'
+                if is_dynamic and not dynamic_labeled:
+                    label = 'dynamic obstacle'
+                    dynamic_labeled = True
+                if (not is_dynamic) and (not static_labeled):
+                    label = 'obstacle'
+                    static_labeled = True
+
+                polygon = self.axis_track.fill(
                     xs, ys,
-                    color='orange',
+                    color=face_color,
                     alpha=0.5,
-                    edgecolor='darkorange',
+                    edgecolor=edge_color,
                     linewidth=1.5,
-                    label='obstacle',
+                    label=label,
                     zorder=3,
                 )
+                self._obstacle_artists.append(polygon[0])
         if obstacles and not self.threeD:
             self.axis_track.legend()
 
