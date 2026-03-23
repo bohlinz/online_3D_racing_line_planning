@@ -1,5 +1,6 @@
 import numpy as np
 from acados_template import AcadosOcp, AcadosOcpSolver
+from boundary_handler import BoundaryHandler
 
 
 class LocalRacinglinePlanner():
@@ -36,6 +37,7 @@ class LocalRacinglinePlanner():
             neglect_centrifugal: bool = True,
             neglect_w_dot: bool = False,
             neglect_V_omega: bool = False,
+            boundary_handler=None,
     ):
         self.vehicle_params = params['vehicle_params']
         self.tire_params = params['tire_params']
@@ -43,6 +45,11 @@ class LocalRacinglinePlanner():
         self.gg_handler = gg_handler
         self.gg_mode = gg_mode
         self.model = model
+        self.boundary_handler = (
+            boundary_handler
+            if boundary_handler is not None
+            else BoundaryHandler(track_handler=track_handler)
+        )
 
         self.N_steps = N_steps
         self.optimization_horizon = optimization_horizon
@@ -216,6 +223,7 @@ class LocalRacinglinePlanner():
             ay: float,
             safety_distance: float,
             prev_solution: dict,
+            obstacles=None,
             V_min: float = 5.0,
             V_max: float = 1e3
     ):
@@ -229,6 +237,7 @@ class LocalRacinglinePlanner():
             ay=ay,
             prev_solution=prev_solution if V > V_min else None,
             safety_distance=safety_distance,
+            obstacles=obstacles,
             V_max=V_max,
         )
 
@@ -257,6 +266,7 @@ class LocalRacinglinePlanner():
             ay: float,
             prev_solution: dict,
             safety_distance: float,
+            obstacles,
             V_max: float,
     ):
         N = self.ocp.dims.N
@@ -299,19 +309,13 @@ class LocalRacinglinePlanner():
             jx_array = np.zeros_like(s_array)
             jy_array = np.zeros_like(s_array)
 
-        w_tr_left = np.interp(
-            s_array % self.track_handler.s[-1],
-            self.track_handler.s,
-            self.track_handler.w_tr_left,
-            period=self.track_handler.s[-1]
-        )
-        w_tr_right = np.interp(
-            s_array % self.track_handler.s[-1],
-            self.track_handler.s,
-            self.track_handler.w_tr_right,
-            period=self.track_handler.s[-1]
-        )
         veh_width = self.vehicle_params['total_width']
+        lateral_bounds = self.boundary_handler.get_lateral_bounds(
+            s_array=s_array,
+            safety_distance=safety_distance,
+            vehicle_width=veh_width,
+            obstacles=obstacles,
+        )
 
         V_exceed = max(0.0, V - V_max)
 
@@ -332,12 +336,18 @@ class LocalRacinglinePlanner():
                 self.solver.constraints_set(
                     stage_=i,
                     field_='lbx',
-                    value_=np.array([w_tr_right[i] + veh_width / 2.0 + (safety_distance), - np.pi / 2.0])
+                    value_=np.array([
+                        lateral_bounds['lower_n'][i],
+                        - np.pi / 2.0,
+                    ])
                 )
                 self.solver.constraints_set(
                     stage_=i,
                     field_='ubx',
-                    value_=np.array([w_tr_left[i] - veh_width / 2.0 - (safety_distance), np.pi / 2.0])
+                    value_=np.array([
+                        lateral_bounds['upper_n'][i],
+                        np.pi / 2.0,
+                    ])
                 )
 
             u_guess = np.array([jx_array[i], jy_array[i], V_exceed])

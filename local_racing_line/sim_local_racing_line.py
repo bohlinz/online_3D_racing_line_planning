@@ -3,6 +3,7 @@ import sys
 import yaml
 import numpy as np
 import casadi as ca
+from matplotlib import pyplot as plt
 
 
 params = {
@@ -74,6 +75,16 @@ visualizer = Visualizer(
     threeD=False,
 )
 
+fig_boundary, axis_boundary = plt.subplots()
+axis_boundary.set_title('Local Boundary Constraints')
+axis_boundary.set_xlabel('s [m]')
+axis_boundary.set_ylabel('n [m]')
+axis_boundary.grid()
+line_lower_n, = axis_boundary.plot([0.0], [0.0], 'k--', label='n lower bound')
+line_upper_n, = axis_boundary.plot([0.0], [0.0], 'k-', label='n upper bound')
+line_raceline_n, = axis_boundary.plot([0.0], [0.0], 'r', label='raceline n')
+axis_boundary.legend()
+
 # simulation start state
 s = 0.0
 n = 0.0
@@ -100,6 +111,37 @@ while 1:
         prev_solution=racing_line,
         V_max=V_max
     )
+
+    s_plot = np.unwrap(
+        racing_line['s'],
+        discont=track_handler.s[-1] / 2.0,
+        period=track_handler.s[-1]
+    )
+    boundary = local_raceline_planner.boundary_handler.get_lateral_bounds(
+        s_array=racing_line['s'],
+        safety_distance=params['safety_distance'],
+        vehicle_width=params['vehicle_params']['total_width'],
+        obstacles=None,
+    )
+    line_lower_n.set_xdata(s_plot)
+    line_lower_n.set_ydata(boundary['lower_n'])
+    line_upper_n.set_xdata(s_plot)
+    line_upper_n.set_ydata(boundary['upper_n'])
+    line_raceline_n.set_xdata(s_plot)
+    line_raceline_n.set_ydata(racing_line['n'])
+    axis_boundary.set_xlim([s_plot[0], s_plot[-1]])
+    n_min = min(
+        np.min(boundary['lower_n']),
+        np.min(racing_line['n'])
+    )
+    n_max = max(
+        np.max(boundary['upper_n']),
+        np.max(racing_line['n'])
+    )
+    n_margin = max(0.5, 0.05 * (n_max - n_min))
+    axis_boundary.set_ylim([n_min - n_margin, n_max + n_margin])
+    fig_boundary.canvas.draw()
+    fig_boundary.canvas.flush_events()
 
     visualizer.update(
         s=s,
