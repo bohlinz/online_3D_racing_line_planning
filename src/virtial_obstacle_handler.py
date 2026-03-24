@@ -56,7 +56,7 @@ class VirtialObstacleHandler:
             **obstacle_shape,
         }
 
-    def get_dynamic_obstacle_time_position_sequence(
+    def get_dynamic_obstacle_prediction(
             self,
             track_speed: float,
             current_time: float = 0.0,

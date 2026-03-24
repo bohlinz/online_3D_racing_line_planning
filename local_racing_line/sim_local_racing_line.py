@@ -154,7 +154,7 @@ def get_active_obstacles(
     )
 
     dyn_sequence = (
-        obstacle_handler.get_dynamic_obstacle_time_position_sequence(
+        obstacle_handler.get_dynamic_obstacle_prediction(
             track_speed=track_speed_now,
             current_s=obstacle_s_now,
             horizon_time=5.0,
